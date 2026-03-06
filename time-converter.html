@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>東京 ⇔ サンフランシスコ 時刻変換</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+      color: #e2e8f0;
+      padding: 1.5rem;
+    }
+    .card {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 2rem;
+      max-width: 420px;
+      width: 100%;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #f8fafc;
+      margin-bottom: 1.5rem;
+      text-align: center;
+    }
+    .field {
+      margin-bottom: 1.25rem;
+    }
+    label {
+      display: block;
+      font-size: 0.875rem;
+      color: #94a3b8;
+      margin-bottom: 0.35rem;
+    }
+    input[type="datetime-local"] {
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      font-size: 1rem;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    input[type="datetime-local"]:focus {
+      outline: none;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+    .result {
+      margin-top: 1.5rem;
+      padding: 1rem 1.25rem;
+      background: #0f172a;
+      border-radius: 10px;
+      border-left: 4px solid #38bdf8;
+    }
+    .result-label {
+      font-size: 0.75rem;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.25rem;
+    }
+    .result-value {
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: #38bdf8;
+    }
+    .result-date {
+      font-size: 0.9rem;
+      color: #94a3b8;
+      margin-top: 0.2rem;
+    }
+    .block {
+      margin-bottom: 2rem;
+    }
+    .block:last-of-type {
+      margin-bottom: 0;
+    }
+    .block-title {
+      font-size: 0.8rem;
+      color: #64748b;
+      margin-bottom: 0.75rem;
+      font-weight: 500;
+    }
+    .divider {
+      height: 1px;
+      background: #334155;
+      margin: 1.5rem 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>東京 ⇔ サンフランシスコ 時刻変換</h1>
+
+    <section class="block">
+      <div class="block-title">東京 → サンフランシスコ</div>
+      <div class="field">
+        <label for="tokyo">東京の日付・時刻</label>
+        <input type="datetime-local" id="tokyo" step="60">
+      </div>
+      <div class="result">
+        <div class="result-label">サンフランシスコの日付・時刻</div>
+        <div class="result-value" id="sf-time">--:--</div>
+        <div class="result-date" id="sf-date"></div>
+      </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <section class="block">
+      <div class="block-title">サンフランシスコ → 東京</div>
+      <div class="field">
+        <label for="sf">サンフランシスコの日付・時刻</label>
+        <input type="datetime-local" id="sf" step="60">
+      </div>
+      <div class="result">
+        <div class="result-label">東京の日付・時刻</div>
+        <div class="result-value" id="tokyo-time">--:--</div>
+        <div class="result-date" id="tokyo-date"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const tokyoInput = document.getElementById('tokyo');
+    const sfTimeEl = document.getElementById('sf-time');
+    const sfDateEl = document.getElementById('sf-date');
+    const sfInput = document.getElementById('sf');
+    const tokyoTimeEl = document.getElementById('tokyo-time');
+    const tokyoDateEl = document.getElementById('tokyo-date');
+
+    // 指定タイムゾーンで日付を YYYY-MM-DDTHH:mm にフォーマット
+    function formatForInput(d, timeZone) {
+      const f = new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+      const parts = f.formatToParts(d);
+      const get = (type) => parts.find(p => p.type === type).value;
+      return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
+    }
+
+    // 現在の東京時刻を YYYY-MM-DDTHH:mm 形式で返す
+    function getTokyoNowForInput() {
+      return formatForInput(new Date(), 'Asia/Tokyo');
+    }
+
+    // 現在のサンフランシスコ時刻を YYYY-MM-DDTHH:mm 形式で返す
+    function getSFNowForInput() {
+      return formatForInput(new Date(), 'America/Los_Angeles');
+    }
+
+    // 東京の日時文字列を解釈して、サンフランシスコの表示用に整形
+    function updateSanFrancisco() {
+      const raw = tokyoInput.value;
+      if (!raw) {
+        sfTimeEl.textContent = '--:--';
+        sfDateEl.textContent = '';
+        return;
+      }
+      const dateTokyo = new Date(raw + ':00+09:00');
+      if (isNaN(dateTokyo.getTime())) {
+        sfTimeEl.textContent = '無効';
+        sfDateEl.textContent = '';
+        return;
+      }
+      const timeFmt = new Intl.DateTimeFormat('ja-JP', {
+        timeZone: 'America/Los_Angeles',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+      const dateFmt = new Intl.DateTimeFormat('ja-JP', {
+        timeZone: 'America/Los_Angeles',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        weekday: 'short'
+      });
+      sfTimeEl.textContent = timeFmt.format(dateTokyo);
+      sfDateEl.textContent = dateFmt.format(dateTokyo);
+    }
+
+    // "YYYY-MM-DDTHH:mm" をサンフランシスコ時刻として解釈（PST/PDT を判定）
+    function parseAsSF(raw) {
+      const d8 = new Date(raw + ':00-08:00');
+      const d7 = new Date(raw + ':00-07:00');
+      if (formatForInput(d8, 'America/Los_Angeles') === raw) return d8;
+      if (formatForInput(d7, 'America/Los_Angeles') === raw) return d7;
+      return d8;
+    }
+
+    // サンフランシスコの日時を解釈して、東京の表示用に整形
+    function updateTokyo() {
+      const raw = sfInput.value;
+      if (!raw) {
+        tokyoTimeEl.textContent = '--:--';
+        tokyoDateEl.textContent = '';
+        return;
+      }
+      const dateSF = parseAsSF(raw);
+      if (isNaN(dateSF.getTime())) {
+        tokyoTimeEl.textContent = '無効';
+        tokyoDateEl.textContent = '';
+        return;
+      }
+      const timeFmt = new Intl.DateTimeFormat('ja-JP', {
+        timeZone: 'Asia/Tokyo',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+      const dateFmt = new Intl.DateTimeFormat('ja-JP', {
+        timeZone: 'Asia/Tokyo',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        weekday: 'short'
+      });
+      tokyoTimeEl.textContent = timeFmt.format(dateSF);
+      tokyoDateEl.textContent = dateFmt.format(dateSF);
+    }
+
+    tokyoInput.value = getTokyoNowForInput();
+    tokyoInput.addEventListener('input', updateSanFrancisco);
+    tokyoInput.addEventListener('change', updateSanFrancisco);
+    updateSanFrancisco();
+
+    sfInput.value = getSFNowForInput();
+    sfInput.addEventListener('input', updateTokyo);
+    sfInput.addEventListener('change', updateTokyo);
+    updateTokyo();
+  </script>
+</body>
+</html>
